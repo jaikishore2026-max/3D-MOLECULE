@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>3D Molecule Viewer</title>
+
+  <!-- Load a pinned PyScript release so Python can run directly in this static page. -->
+  <link rel="stylesheet" href="https://pyscript.net/releases/2024.1.1/core.css">
+  <script type="module" src="https://pyscript.net/releases/2024.1.1/core.js"></script>
+
+  <!-- Load a pinned 3Dmol.js release, which draws the molecule in the viewer below. -->
+  <script src="https://cdn.jsdelivr.net/npm/3dmol@2.4.2/build/3Dmol-min.js"></script>
+
+  <!-- Style and center the page; CSS controls appearance only, not molecule data or calculations. -->
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: #172033;
+      background: #f3f6fb;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      min-height: 100vh;
+      margin: 0;
+      padding: 36px 18px;
+      display: grid;
+      place-items: start center;
+    }
+
+    main {
+      width: min(100%, 820px);
+      padding: clamp(22px, 5vw, 40px);
+      background: #fff;
+      border: 1px solid #e1e7f0;
+      border-radius: 20px;
+      box-shadow: 0 16px 48px rgb(34 54 87 / 9%);
+    }
+
+    h1 { margin: 0 0 8px; font-size: clamp(1.7rem, 4vw, 2.3rem); }
+    .intro { margin: 0 0 26px; color: #5d687b; }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: end;
+      margin-bottom: 20px;
+    }
+
+    .field { flex: 1 1 220px; }
+    label { display: block; margin-bottom: 7px; font-weight: 650; }
+
+    select, button {
+      min-height: 46px;
+      border-radius: 10px;
+      font: inherit;
+    }
+
+    select {
+      width: 100%;
+      padding: 0 12px;
+      border: 1px solid #cbd4e2;
+      background: #fff;
+      color: inherit;
+    }
+
+    button {
+      padding: 0 20px;
+      border: 0;
+      background: #245cdb;
+      color: white;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    button:hover { background: #174bbd; }
+    button:focus-visible, select:focus-visible { outline: 3px solid #a9c2ff; outline-offset: 2px; }
+
+    #viewer {
+      width: 100%;
+      height: 390px;
+      overflow: hidden;
+      border: 1px solid #e1e7f0;
+      border-radius: 14px;
+      background: #f8faff;
+    }
+
+    .results {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 18px;
+    }
+
+    .result {
+      flex: 1 1 180px;
+      padding: 15px 17px;
+      border-radius: 12px;
+      background: #f3f6fb;
+    }
+
+    .result-label { display: block; margin-bottom: 5px; color: #5d687b; font-size: .9rem; }
+    .result-value { font-size: 1.15rem; font-weight: 750; }
+
+    @media (max-width: 520px) {
+      body { padding: 18px 12px; }
+      .controls button { width: 100%; }
+      #viewer { height: 320px; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Main page content: choose a molecule, view its 3D model, and read its calculated properties. -->
+  <main>
+    <h1>3D Molecule Viewer</h1>
+    <p class="intro">Choose a molecule to explore its structure and basic composition.</p>
+
+    <!-- These controls send the selected molecule to the Python function below. -->
+    <div class="controls">
+      <div class="field">
+        <label for="molecule-select">Molecule</label>
+        <select id="molecule-select">
+          <option value="water">Water</option>
+          <option value="methane">Methane</option>
+          <option value="carbon_dioxide">Carbon dioxide</option>
+        </select>
+      </div>
+      <button id="show-button" type="button" py-click="show_molecule">Show Molecule</button>
+    </div>
+
+    <!-- 3Dmol.js places the interactive 3D rendering inside this area. -->
+    <div id="viewer" role="img" aria-label="Interactive 3D molecular structure"></div>
+
+    <!-- Python fills these results with the selected molecule's atom count and formula. -->
+    <section class="results" aria-label="Molecule results">
+      <div class="result">
+        <span class="result-label">Atom count</span>
+        <span class="result-value" id="atom-count">—</span>
+      </div>
+      <div class="result">
+        <span class="result-label">Molecular formula</span>
+        <span class="result-value" id="molecular-formula">—</span>
+      </div>
+    </section>
+  </main>
+
+  <!-- JavaScript is only the rendering bridge: it receives XYZ text from Python and draws it. -->
+  <script>
+    window.renderMolecule = function (xyz) {
+      const element = document.getElementById("viewer");
+      const viewer = $3Dmol.createViewer(element, { backgroundColor: "#f8faff" });
+      viewer.addModel(xyz, "xyz");
+      viewer.setStyle({}, {
+        stick: { radius: 0.16 },
+        sphere: { scale: 0.28 }
+      });
+      viewer.zoomTo();
+      viewer.render();
+    };
+  </script>
+
+  <!-- Python owns the molecule data, parses XYZ, calculates the results, and calls the render bridge. -->
+  <script type="py">
+    from collections import Counter
+    from pyscript import document
+    from js import window
+
+    # Keep each molecule as XYZ text: first the atom total, then a comment, then one atom per line.
+    MOLECULES = {
+        "water": """3
+Water
+O 0.000 0.000 0.000
+H 0.957 0.000 0.000
+H -0.240 0.927 0.000
+""",
+        "methane": """5
+Methane
+C 0.000 0.000 0.000
+H 0.629 0.629 0.629
+H -0.629 -0.629 0.629
+H -0.629 0.629 -0.629
+H 0.629 -0.629 -0.629
+""",
+        "carbon_dioxide": """3
+Carbon dioxide
+O -1.160 0.000 0.000
+C 0.000 0.000 0.000
+O 1.160 0.000 0.000
+""",
+    }
+
+    # Count atoms and build a conventional formula, putting carbon and hydrogen first when present.
+    def analyze_xyz(xyz_text):
+        atom_symbols = [line.split()[0] for line in xyz_text.strip().splitlines()[2:] if line.strip()]
+        counts = Counter(atom_symbols)
+        atom_count = len(atom_symbols)
+
+        if "C" in counts:
+            order = ["C"]
+            if "H" in counts:
+                order.append("H")
+            order.extend(sorted(symbol for symbol in counts if symbol not in {"C", "H"}))
+        else:
+            order = sorted(counts)
+
+        subscripts = str.maketrans("0123456789", "₀₁₂₃₄₅₆₇₈₉")
+        formula = "".join(
+            symbol + (str(counts[symbol]).translate(subscripts) if counts[symbol] > 1 else "")
+            for symbol in order
+        )
+        return atom_count, formula
+
+    # Read the dropdown, update the results, and pass the XYZ text to the JavaScript renderer.
+    def show_molecule(event=None):
+        molecule_name = document.getElementById("molecule-select").value
+        xyz_text = MOLECULES[molecule_name]
+        atom_count, formula = analyze_xyz(xyz_text)
+
+        document.getElementById("atom-count").innerText = str(atom_count)
+        document.getElementById("molecular-formula").innerText = formula
+        window.renderMolecule(xyz_text)
+
+    # Show water on first load so the viewer and results are immediately populated.
+    show_molecule()
+  </script>
+</body>
+</html>
