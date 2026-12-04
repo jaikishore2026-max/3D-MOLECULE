@@ -1,258 +1,104 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#09111f">
-  <title>3D Molecule Viewer</title>
-  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#090a0d">
+  <title>Molecular Studio</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/3dmol@2.5.1/build/3Dmol.css">
+  <script src="https://cdn.jsdelivr.net/npm/3dmol@2.5.1/build/3Dmol-min.js" defer></script>
   <style>
-    :root {
-      color-scheme: dark;
-      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      color: #eef4ff;
-      background: #09111f;
-      font-synthesis: none;
-      --muted: #9cacc4;
-      --line: rgb(194 216 255 / 15%);
-      --glass: rgb(20 32 52 / 72%);
-      --accent: #73a7ff;
-    }
-    * { box-sizing: border-box; }
-    body {
-      min-width: 320px;
-      min-height: 100vh;
-      margin: 0;
-      padding: clamp(18px, 4vw, 52px);
-      background: radial-gradient(ellipse at 12% 0%, rgb(40 91 151 / 32%), transparent 42%),
-                  radial-gradient(ellipse at 90% 25%, rgb(70 46 132 / 26%), transparent 38%), #09111f;
-    }
-    .app { width: min(1120px, 100%); margin: 0 auto; }
-    header { margin: 0 0 24px; }
-    .eyebrow { margin: 0 0 9px; color: #8eb6ff; font-size: .75rem; font-weight: 750; letter-spacing: .16em; text-transform: uppercase; }
-    h1 { margin: 0; font-size: clamp(1.9rem, 5vw, 3rem); line-height: 1.08; letter-spacing: -.04em; }
-    .intro { max-width: 620px; margin: 12px 0 0; color: var(--muted); line-height: 1.65; }
-    .panel {
-      border: 1px solid var(--line);
-      border-radius: 22px;
-      background: var(--glass);
-      box-shadow: 0 22px 70px rgb(0 0 0 / 28%), inset 0 1px 0 rgb(255 255 255 / 5%);
-      -webkit-backdrop-filter: blur(18px);
-      backdrop-filter: blur(18px);
-    }
-    .controls { display: flex; flex-wrap: wrap; align-items: end; gap: 14px; padding: 18px; margin-bottom: 16px; }
-    .field { flex: 1 1 240px; min-width: 0; }
-    label { display: block; margin: 0 0 8px; color: #d7e4f8; font-size: .88rem; font-weight: 650; }
-    select, button { min-height: 46px; border-radius: 12px; font: inherit; }
-    select { width: 100%; padding: 0 14px; border: 1px solid var(--line); background: rgb(8 17 31 / 78%); color: #f4f7ff; }
-    button { padding: 0 17px; border: 1px solid rgb(255 255 255 / 13%); color: #f7faff; background: rgb(255 255 255 / 7%); font-weight: 700; cursor: pointer; transition: background .18s ease, transform .18s ease, border-color .18s ease; }
-    button:hover { transform: translateY(-1px); background: rgb(255 255 255 / 13%); border-color: rgb(255 255 255 / 25%); }
-    button:focus-visible, select:focus-visible { outline: 3px solid #8eb6ff; outline-offset: 3px; }
-    button.primary { border-color: transparent; background: linear-gradient(135deg, #3978e8, #7357dc); }
-    button.primary:hover { background: linear-gradient(135deg, #4a89f6, #8269e9); }
-    .viewer-card { position: relative; z-index: 0; isolation: isolate; overflow: hidden; padding: 12px; }
-    .viewer-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 8px 13px; }
-    .viewer-heading h2 { margin: 0; font-size: 1rem; font-weight: 700; }
-    .viewer-hint { color: var(--muted); font-size: .8rem; }
-    #viewer {
-      position: relative;
-      z-index: 0;
-      display: block;
-      isolation: isolate;
-      width: 100%;
-      height: clamp(300px, 52vw, 520px);
-      min-height: 280px;
-      overflow: hidden;
-      contain: layout paint size;
-      border: 1px solid rgb(173 201 255 / 14%);
-      border-radius: 15px;
-      background: radial-gradient(ellipse at center, #17243a, #0b1423 72%);
-    }
-    #viewer canvas { position: absolute !important; inset: 0; display: block; width: 100% !important; height: 100% !important; max-width: 100%; max-height: 100%; }
-    .status { min-height: 1.5em; margin: 11px 8px 2px; color: var(--muted); font-size: .87rem; }
-    .status.error { color: #ff9a9a; }
-    .results { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 16px; }
-    .result { min-width: 0; padding: 20px; }
-    .result-label { display: block; margin-bottom: 8px; color: var(--muted); font-size: .82rem; }
-    .result-value { overflow-wrap: anywhere; font-size: 1.2rem; font-weight: 750; }
-    .downloads { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 16px; padding: 16px 18px; }
-    .downloads-title { flex: 1 1 160px; color: #d7e4f8; font-size: .9rem; font-weight: 700; }
-    footer { padding: 22px 8px 0; color: #7f91ac; font-size: .82rem; text-align: center; }
-    @media (max-width: 620px) {
-      body { padding: 18px 12px 24px; }
-      .controls { padding: 14px; }
-      .controls button { width: 100%; }
-      .viewer-card { padding: 9px; }
-      #viewer { height: 340px; min-height: 260px; }
-      .results { gap: 10px; }
-      .result { padding: 16px; }
-      .downloads button { flex: 1 1 130px; }
-      .viewer-hint { max-width: 45%; text-align: right; }
-    }
-    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; } }
+    :root { color-scheme: dark; --ink:#edf3ff; --muted:#96a0b4; --line:rgba(255,255,255,.10); --glass:rgba(18,22,30,.68); }
+    * { box-sizing:border-box; }
+    body { margin:0; min-height:100vh; overflow-x:hidden; color:var(--ink); font-family:Inter,"SF Pro Display",system-ui,sans-serif; background:#090a0d; }
+    body:before { content:""; position:fixed; inset:0; z-index:-2; background:radial-gradient(ellipse at 20% 0%,rgba(98,119,154,.16),transparent 38%), radial-gradient(ellipse at 85% 100%,rgba(77,91,112,.10),transparent 42%), linear-gradient(135deg,#0b0d12,#08090b 70%); }
+    body:after { content:""; position:fixed; inset:0; z-index:-1; opacity:.16; background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.18'/%3E%3C/svg%3E"); pointer-events:none; }
+    button,select { font:inherit; }
+    button { color:var(--ink); }
+    .shell { min-height:100vh; display:grid; grid-template-columns:240px minmax(0,1fr); grid-template-rows:auto 1fr; gap:14px; padding:14px; }
+    .glass { border:1px solid var(--line); background:var(--glass); box-shadow:0 18px 55px rgba(0,0,0,.22), inset 0 1px rgba(255,255,255,.045); backdrop-filter:blur(24px) saturate(120%); -webkit-backdrop-filter:blur(24px) saturate(120%); }
+    .topbar { grid-column:1/-1; height:64px; border-radius:18px; display:flex; align-items:center; justify-content:space-between; padding:0 18px 0 22px; }
+    .brand { display:flex; align-items:center; gap:11px; font-size:14px; font-weight:720; letter-spacing:-.02em; }
+    .brandmark { width:28px; height:28px; border:1px solid rgba(255,255,255,.16); border-radius:9px; display:grid; place-items:center; background:rgba(255,255,255,.055); }
+    .brandmark:before { content:""; width:9px; height:9px; border-radius:50%; border:1px solid #cbd4e2; box-shadow:7px 3px 0 -3px #8091a9,-6px 5px 0 -3px #8091a9; }
+    .top-actions { display:flex; align-items:center; gap:8px; }
+    .icon-button,.action-button { height:38px; border:1px solid var(--line); border-radius:11px; background:rgba(255,255,255,.045); cursor:pointer; transition:.18s ease; }
+    .icon-button { width:38px; }
+    .action-button { padding:0 14px; font-size:12px; }
+    .icon-button:hover,.action-button:hover { background:rgba(255,255,255,.09); border-color:rgba(255,255,255,.17); transform:translateY(-1px); }
+    .sidebar { border-radius:18px; padding:14px; display:flex; flex-direction:column; min-height:0; }
+    .section-label { margin:4px 4px 10px; color:var(--muted); font-size:10px; font-weight:750; letter-spacing:.13em; text-transform:uppercase; }
+    .search { height:40px; width:100%; margin-bottom:8px; padding:0 12px; border:1px solid var(--line); border-radius:10px; outline:none; color:var(--ink); background:rgba(8,10,14,.40); }
+    .library { display:grid; gap:6px; max-height:230px; overflow:auto; scrollbar-width:thin; }
+    .library button { width:100%; min-height:48px; display:flex; align-items:center; justify-content:space-between; border:0; border-radius:11px; padding:0 12px; text-align:left; background:transparent; cursor:pointer; }
+    .library button:hover,.library button.active { background:rgba(255,255,255,.065); }
+    .molecule-name { font-size:12px; font-weight:650; }
+    .formula { color:#8e99aa; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:10px; }
+    .divider { height:1px; margin:16px 2px; background:var(--line); }
+    .mode-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; }
+    .mode-grid button { height:38px; border:1px solid var(--line); border-radius:9px; background:rgba(255,255,255,.035); font-size:10px; cursor:pointer; }
+    .mode-grid button.active { background:rgba(255,255,255,.12); border-color:rgba(255,255,255,.20); }
+    .meta { display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:auto; }
+    .metric { min-width:0; min-height:72px; border:1px solid var(--line); border-radius:12px; padding:12px; background:rgba(255,255,255,.025); }
+    .metric span { display:block; color:var(--muted); font-size:9px; text-transform:uppercase; letter-spacing:.08em; }
+    .metric strong { display:block; margin-top:8px; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:16px; overflow:hidden; text-overflow:ellipsis; }
+    .workspace { position:relative; min-width:0; min-height:calc(100vh - 106px); border-radius:18px; overflow:hidden; isolation:isolate; }
+    #viewer { position:absolute; inset:0; z-index:0; overflow:hidden; background:radial-gradient(circle at 50% 48%,rgba(74,91,119,.13),transparent 25%),#0c0e12; }
+    #viewer canvas { position:absolute!important; inset:0!important; width:100%!important; height:100%!important; }
+    .viewer-status { position:absolute; left:50%; top:50%; z-index:4; transform:translate(-50%,-50%); display:grid; place-items:center; gap:12px; color:#b9c1ce; font-size:11px; pointer-events:none; transition:.25s ease; }
+    .spinner { width:30px; height:30px; border:1px solid rgba(255,255,255,.12); border-top-color:rgba(255,255,255,.75); border-radius:50%; animation:spin 1s linear infinite; }
+    @keyframes spin { to { transform:rotate(360deg); } }
+    .viewer-status.hidden { opacity:0; visibility:hidden; }
+    .atom-tooltip { position:absolute; z-index:8; min-width:118px; pointer-events:none; opacity:0; transform:translate(-50%,calc(-100% - 14px)); border:1px solid var(--line); border-radius:10px; padding:8px 10px; background:rgba(12,14,18,.86); backdrop-filter:blur(14px); font-size:11px; transition:opacity .12s ease; }
+    .atom-tooltip.visible { opacity:1; }
+    .export-strip { position:absolute; z-index:6; right:16px; bottom:16px; display:flex; gap:7px; padding:7px; border-radius:13px; }
+    .export-strip button { height:38px; border:1px solid var(--line); border-radius:9px; background:rgba(255,255,255,.05); padding:0 12px; font-size:10px; cursor:pointer; }
+    .export-strip button:hover { background:rgba(255,255,255,.11); }
+    .watermark { position:absolute; z-index:5; left:18px; bottom:19px; color:rgba(218,225,235,.48); font-size:9px; letter-spacing:.04em; pointer-events:none; }
+    @media(max-width:800px){ .shell{grid-template-columns:1fr; grid-template-rows:auto auto 1fr}.sidebar{min-height:auto}.library{grid-template-columns:repeat(3,minmax(0,1fr));max-height:none}.meta{margin-top:14px}.workspace{min-height:520px}.top-actions .action-button{display:none} }
+    @media(max-width:520px){ .shell{padding:8px;gap:8px}.topbar{height:56px;border-radius:14px}.sidebar{border-radius:14px}.library{grid-template-columns:1fr 1fr}.workspace{min-height:430px;border-radius:14px}.export-strip{left:10px;right:10px;bottom:10px}.export-strip button{flex:1;padding:0 5px}.watermark{display:none} }
   </style>
-  <script src="https://cdn.jsdelivr.net/npm/3dmol@2.4.2/build/3Dmol-min.js" defer></script>
-  <script defer>
-    const BRAND = "Website Developed by Jai Kishore";
-    const MOLECULES = {
-      water: { label: "Water", xyz: `3\nWater\nO 0.000 0.000 0.000\nH 0.957 0.000 0.000\nH -0.240 0.927 0.000\n` },
-      methane: { label: "Methane", xyz: `5\nMethane\nC 0.000 0.000 0.000\nH 0.629 0.629 0.629\nH -0.629 -0.629 0.629\nH -0.629 0.629 -0.629\nH 0.629 -0.629 -0.629\n` },
-      carbon_dioxide: { label: "Carbon dioxide", xyz: `3\nCarbon dioxide\nO -1.160 0.000 0.000\nC 0.000 0.000 0.000\nO 1.160 0.000 0.000\n` }
-    };
-    let viewer = null;
-
-    function updateResults(molecule) {
-      const atoms = molecule.xyz.trim().split(/\r?\n/).slice(2).filter(Boolean).map(line => line.trim().split(/\s+/)[0]);
-      const counts = atoms.reduce((result, atom) => (result[atom] = (result[atom] || 0) + 1, result), {});
-      const elements = Object.keys(counts).sort((a, b) => {
-        if (counts.C && a === "C") return -1;
-        if (counts.C && b === "C") return 1;
-        if (counts.C && a === "H") return -1;
-        if (counts.C && b === "H") return 1;
-        return a.localeCompare(b);
-      });
-      const subscripts = "₀₁₂₃₄₅₆₇₈₉";
-      document.getElementById("atom-count").textContent = String(atoms.length);
-      document.getElementById("molecular-formula").textContent = elements.map(element => element + (counts[element] > 1 ? String(counts[element]).replace(/\d/g, digit => subscripts[digit]) : "")).join("");
-    }
-
-    function renderMolecule() {
-      const status = document.getElementById("status");
-      const molecule = MOLECULES[document.getElementById("molecule-select").value];
-      updateResults(molecule);
-      if (!window.$3Dmol) {
-        status.textContent = "3D viewer library did not load. Check your connection and allow cdn.jsdelivr.net.";
-        status.className = "status error";
-        return;
-      }
-      try {
-        const container = document.getElementById("viewer");
-        if (!viewer) {
-          viewer = window.$3Dmol.createViewer(container, { backgroundColor: "#101a2a", antialias: true });
-        } else {
-          viewer.removeAllModels();
-        }
-        viewer.addModel(molecule.xyz, "xyz");
-        viewer.setStyle({}, { stick: { radius: 0.16, color: "#b8caff" }, sphere: { scale: 0.3 } });
-        viewer.zoomTo();
-        viewer.resize();
-        viewer.render();
-        status.textContent = `${molecule.label} loaded · drag to rotate, scroll to zoom.`;
-        status.className = "status";
-      } catch (error) {
-        status.textContent = "The molecule data loaded, but the viewer could not render it.";
-        status.className = "status error";
-        console.error("Molecule viewer error:", error);
-      }
-    }
-
-    function downloadBlob(blob, filename) {
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = filename;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    }
-
-    function exportImage() {
-      if (!viewer) return;
-      const source = viewer.getCanvas();
-      if (!source || !source.width || !source.height) return;
-      const canvas = document.createElement("canvas");
-      canvas.width = source.width;
-      canvas.height = source.height;
-      const context = canvas.getContext("2d");
-      context.drawImage(source, 0, 0);
-      const scale = canvas.width / 1200;
-      const fontSize = Math.max(13, Math.round(18 * scale));
-      const pad = Math.max(12, Math.round(20 * scale));
-      const textWidth = context.measureText(BRAND).width;
-      context.font = `600 ${fontSize}px system-ui, sans-serif`;
-      const measuredWidth = context.measureText(BRAND).width;
-      const boxWidth = measuredWidth + pad * 2;
-      const boxHeight = fontSize + pad;
-      context.fillStyle = "rgba(7, 14, 26, 0.72)";
-      context.fillRect(canvas.width - boxWidth - pad, canvas.height - boxHeight - pad, boxWidth, boxHeight);
-      context.fillStyle = "rgba(240, 246, 255, 0.92)";
-      context.textBaseline = "middle";
-      context.fillText(BRAND, canvas.width - boxWidth + pad - pad, canvas.height - boxHeight / 2 - pad);
-      canvas.toBlob(blob => { if (blob) downloadBlob(blob, "molecule-view-watermarked.png"); }, "image/png");
-    }
-
-    function currentXYZ() {
-      const molecule = MOLECULES[document.getElementById("molecule-select").value];
-      const lines = molecule.xyz.trimEnd().split(/\r?\n/);
-      lines[1] = `${molecule.label} | ${BRAND}`;
-      return `${lines.join("\n")}\n`;
-    }
-
-    function exportXYZ() {
-      downloadBlob(new Blob([currentXYZ()], { type: "chemical/x-xyz;charset=utf-8" }), `${document.getElementById("molecule-select").value}.xyz`);
-    }
-
-    function exportPDB() {
-      const molecule = MOLECULES[document.getElementById("molecule-select").value];
-      const atoms = molecule.xyz.trim().split(/\r?\n/).slice(2).filter(Boolean).map(line => {
-        const [element, x, y, z] = line.trim().split(/\s+/);
-        return { element, x: Number(x), y: Number(y), z: Number(z) };
-      });
-      const pdb = [`HEADER    ${molecule.label} | ${BRAND}`,
-        ...atoms.map((atom, index) => `HETATM${String(index + 1).padStart(5)} ${atom.element.padEnd(3)} MOL A   1    ${atom.x.toFixed(3).padStart(8)}${atom.y.toFixed(3).padStart(8)}${atom.z.toFixed(3).padStart(8)}  1.00  0.00          ${atom.element.padStart(2)}`),
-        "END", ""].join("\n");
-      downloadBlob(new Blob([pdb], { type: "chemical/x-pdb;charset=utf-8" }), `${document.getElementById("molecule-select").value}.pdb`);
-    }
-
-    window.addEventListener("DOMContentLoaded", () => {
-      document.getElementById("molecule-select").addEventListener("change", renderMolecule);
-      document.getElementById("show-button").addEventListener("click", renderMolecule);
-      document.getElementById("download-image").addEventListener("click", exportImage);
-      document.getElementById("download-xyz").addEventListener("click", exportXYZ);
-      document.getElementById("download-pdb").addEventListener("click", exportPDB);
-      renderMolecule();
-      if ("ResizeObserver" in window) {
-        const observer = new ResizeObserver(() => { if (viewer) { viewer.resize(); viewer.render(); } });
-        observer.observe(document.getElementById("viewer"));
-      }
-    });
-  </script>
 </head>
 <body>
-  <main class="app">
-    <header>
-      <p class="eyebrow">Molecular Studio</p>
-      <h1>Explore molecules in 3D</h1>
-      <p class="intro">Choose a structure, inspect it interactively, and export a watermarked image or structure file.</p>
-    </header>
-    <section class="controls panel" aria-label="Molecule controls">
-      <div class="field">
-        <label for="molecule-select">Choose a molecule</label>
-        <select id="molecule-select">
-          <option value="water">Water</option>
-          <option value="methane">Methane</option>
-          <option value="carbon_dioxide">Carbon dioxide</option>
-        </select>
-      </div>
-      <button id="show-button" class="primary" type="button">Show Molecule</button>
-    </section>
-    <section class="viewer-card panel" aria-labelledby="viewer-title">
-      <div class="viewer-heading"><h2 id="viewer-title">3D structure</h2><span class="viewer-hint">Interactive · rotate and zoom</span></div>
+  <main class="shell">
+    <nav class="topbar glass" aria-label="Primary">
+      <div class="brand"><span class="brandmark" aria-hidden="true"></span>Molecular Studio</div>
+      <div class="top-actions"><button class="icon-button" id="reset-view" title="Reset view" aria-label="Reset view">↺</button><button class="action-button" id="export-image">Export image</button></div>
+    </nav>
+    <aside class="sidebar glass">
+      <p class="section-label">Molecule library</p>
+      <input class="search" id="search" type="search" placeholder="Search library" aria-label="Search molecule library">
+      <div class="library" id="library"></div>
+      <div class="divider"></div>
+      <p class="section-label">Rendering</p>
+      <div class="mode-grid" id="modes"><button data-mode="ball" class="active">Ball</button><button data-mode="space">Space</button><button data-mode="wire">Wire</button></div>
+      <div class="meta"><div class="metric"><span>Formula</span><strong id="formula">H₂O</strong></div><div class="metric"><span>Atoms</span><strong id="atoms">3</strong></div></div>
+    </aside>
+    <section class="workspace glass" aria-label="Molecular 3D viewer">
       <div id="viewer" role="img" aria-label="Interactive 3D molecular structure"></div>
-      <p id="status" class="status" role="status" aria-live="polite">Loading molecule viewer…</p>
+      <div class="viewer-status" id="loading"><span class="spinner"></span><span>Loading structure…</span></div>
+      <div class="atom-tooltip" id="tooltip"></div>
+      <span class="watermark">Website Developed by Jai Kishore</span>
+      <div class="export-strip glass"><button id="export-xyz">XYZ</button><button id="export-pdb">PDB</button><button id="export-mol">MOL</button><button id="export-json">JSON</button></div>
     </section>
-    <section class="results" aria-label="Molecule properties">
-      <article class="result panel"><span class="result-label">Atom count</span><span class="result-value" id="atom-count">—</span></article>
-      <article class="result panel"><span class="result-label">Molecular formula</span><span class="result-value" id="molecular-formula">—</span></article>
-    </section>
-    <section class="downloads panel" aria-label="Downloads">
-      <span class="downloads-title">Download with creator watermark</span>
-      <button id="download-image" type="button">3D image (PNG)</button>
-      <button id="download-xyz" type="button">Structure (XYZ)</button>
-      <button id="download-pdb" type="button">Structure (PDB)</button>
-    </section>
-    <footer>Website Developed by Jai Kishore</footer>
   </main>
+<script>
+const BRAND='Website Developed by Jai Kishore';
+const library={
+ water:{name:'Water',formula:'H₂O',xyz:`3\nWater\nO 0.000 0.000 0.000\nH 0.957 0.000 0.000\nH -0.240 0.927 0.000\n`},
+ methane:{name:'Methane',formula:'CH₄',xyz:`5\nMethane\nC 0.000 0.000 0.000\nH 0.629 0.629 0.629\nH -0.629 -0.629 0.629\nH -0.629 0.629 -0.629\nH 0.629 -0.629 -0.629\n`},
+ carbon_dioxide:{name:'Carbon dioxide',formula:'CO₂',xyz:`3\nCarbon dioxide\nO -1.160 0.000 0.000\nC 0.000 0.000 0.000\nO 1.160 0.000 0.000\n`},
+ benzene:{name:'Benzene',formula:'C₆H₆',xyz:`12\nBenzene\nC 1.390 0.000 0.000\nC 0.695 1.204 0.000\nC -0.695 1.204 0.000\nC -1.390 0.000 0.000\nC -0.695 -1.204 0.000\nC 0.695 -1.204 0.000\nH 2.470 0.000 0.000\nH 1.235 2.139 0.000\nH -1.235 2.139 0.000\nH -2.470 0.000 0.000\nH -1.235 -2.139 0.000\nH 1.235 -2.139 0.000\n`}
+};
+let viewer=null,current='water',mode='ball';
+function renderLibrary(query=''){const el=document.getElementById('library');el.innerHTML='';Object.entries(library).filter(([,m])=>m.name.toLowerCase().includes(query.toLowerCase())).forEach(([key,m])=>{const b=document.createElement('button');if(key===current)b.className='active';b.innerHTML=`<span class="molecule-name">${m.name}</span><span class="formula">${m.formula}</span>`;b.onclick=()=>load(key);el.appendChild(b);});}
+function setMode(next){mode=next;document.querySelectorAll('#modes button').forEach(b=>b.classList.toggle('active',b.dataset.mode===next));applyStyle();}
+function applyStyle(){if(!viewer)return;if(mode==='ball')viewer.setStyle({},{stick:{radius:.10,color:'0xd6ddea'},sphere:{scale:.28}});if(mode==='space')viewer.setStyle({},{sphere:{scale:.55}});if(mode==='wire')viewer.setStyle({},{line:{color:'0xe6edf7',linewidth:2.2}});viewer.render();}
+function load(key){current=key;const m=library[key];document.getElementById('loading').classList.remove('hidden');document.getElementById('formula').textContent=m.formula;document.getElementById('atoms').textContent=m.xyz.trim().split(/\n/).slice(2).length;renderLibrary(document.getElementById('search').value);requestAnimationFrame(()=>{viewer.removeAllModels();viewer.addModel(m.xyz,'xyz');applyStyle();viewer.zoomTo();viewer.zoom(.82);viewer.render();setTimeout(()=>document.getElementById('loading').classList.add('hidden'),220);});}
+function download(content,name,type){const b=new Blob([content],{type});const u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),800);}
+function xyz(){const m=library[current],lines=m.xyz.trimEnd().split(/\n/);lines[1]=`${m.name} | ${BRAND}`;return lines.join('\n')+'\n';}
+function pdb(){const m=library[current];const atoms=m.xyz.trim().split(/\n/).slice(2).filter(Boolean).map(x=>x.trim().split(/\s+/));return ['HEADER    '+m.name+' | '+BRAND,...atoms.map((a,i)=>`HETATM${String(i+1).padStart(5)} ${a[0].padEnd(4)} MOL A   1    ${Number(a[1]).toFixed(3).padStart(8)}${Number(a[2]).toFixed(3).padStart(8)}${Number(a[3]).toFixed(3).padStart(8)}  1.00  0.00          ${a[0].padStart(2)}`),'END',''].join('\n');}
+window.addEventListener('DOMContentLoaded',()=>{if(!window.$3Dmol){document.getElementById('loading').innerHTML='<span>The 3D library could not load. Check your connection.</span>';return;}const container=document.getElementById('viewer');viewer=$3Dmol.createViewer(container,{backgroundColor:'#0c0e12',antialias:true,alpha:true});renderLibrary();document.getElementById('search').addEventListener('input',e=>renderLibrary(e.target.value));document.querySelectorAll('#modes button').forEach(b=>b.onclick=()=>setMode(b.dataset.mode));document.getElementById('reset-view').onclick=()=>{viewer.zoomTo();viewer.zoom(.82);viewer.render();};document.getElementById('export-xyz').onclick=()=>download(xyz(),current+'.xyz','chemical/x-xyz');document.getElementById('export-pdb').onclick=()=>download(pdb(),current+'.pdb','chemical/x-pdb');document.getElementById('export-mol').onclick=()=>download(pdb(),current+'.mol','chemical/x-mdl-molfile');document.getElementById('export-json').onclick=()=>download(JSON.stringify({name:library[current].name,formula:library[current].formula,xyz:xyz(),watermark:BRAND},null,2),current+'.json','application/json');document.getElementById('export-image').onclick=()=>{const canvas=viewer.getCanvas(),out=document.createElement('canvas');out.width=canvas.width;out.height=canvas.height;const ctx=out.getContext('2d');ctx.drawImage(canvas,0,0);ctx.font='600 18px system-ui';ctx.fillStyle='rgba(8,10,14,.78)';const w=ctx.measureText(BRAND).width+32;ctx.fillRect(out.width-w-18,out.height-48,w,30);ctx.fillStyle='rgba(235,240,248,.88)';ctx.textBaseline='middle';ctx.fillText(BRAND,out.width-w-2,out.height-33);out.toBlob(b=>download(b,library[current].name.toLowerCase().replace(/\s+/g,'-')+'-watermarked.png','image/png'),'image/png');};load('water');new ResizeObserver(()=>{if(viewer){viewer.resize();viewer.render();}}).observe(container);});
+</script>
 </body>
 </html>
