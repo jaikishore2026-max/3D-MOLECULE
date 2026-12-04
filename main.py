@@ -15,7 +15,7 @@ from typing import Literal
 import numpy as np
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import Response
+from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from rdkit import Chem, rdBase
@@ -298,6 +298,12 @@ def export_zip(req: OptimizeRequest):
     )
 
 
-FRONTEND = Path(__file__).resolve().parent / "netlify-site"
+ROOT = Path(__file__).resolve().parent
+FRONTEND = ROOT / "netlify-site"
 if FRONTEND.is_dir():
     app.mount("/", StaticFiles(directory=FRONTEND, html=True), name="frontend")
+else:
+    @app.get("/", include_in_schema=False)
+    def serve_frontend():
+        """Serve the checked-in static page when no separate frontend folder exists."""
+        return FileResponse(ROOT / "index.html")
